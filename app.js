@@ -3,6 +3,27 @@ let onboardType = '';
 let coachPlan = {};
 let editCtx = { dia: null, idx: -1 };
 let currentDay = '', selectedMuscle = '';
+let workoutLogs = {};
+let daySettings = {};
+let calendarDate = new Date();
+let calendarSelectedDate = null;
+let currentWorkoutData = null;
+
+// ═══ PERSISTENCIA ════════════════════════════════════════════
+(function loadStorage() {
+  try {
+    const logs = localStorage.getItem('gr_logs');
+    if (logs) workoutLogs = JSON.parse(logs);
+    const ds = localStorage.getItem('gr_daySettings');
+    if (ds) daySettings = JSON.parse(ds);
+    const plan = localStorage.getItem('gr_plan');
+    if (plan) coachPlan = JSON.parse(plan);
+  } catch(e) {}
+})();
+
+function saveLogs() { localStorage.setItem('gr_logs', JSON.stringify(workoutLogs)); }
+function saveDaySettings() { localStorage.setItem('gr_daySettings', JSON.stringify(daySettings)); }
+function savePlanToStorage() { localStorage.setItem('gr_plan', JSON.stringify(coachPlan)); }
 
 const defaultPlan = {
   'Empuje': [
@@ -68,6 +89,93 @@ function setTodayDate() {
   }
 }
 
+// ═══ CALENDARIO ══════════════════════════════════════════════
+function toDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+
+function prevMonth() { calendarDate.setMonth(calendarDate.getMonth()-1); renderCalendar(); }
+function nextMonth() { calendarDate.setMonth(calendarDate.getMonth()+1); renderCalendar(); }
+
+function renderCalendar() {
+  const year = calendarDate.getFullYear();
+  const month = calendarDate.getMonth();
+  const todayKey = toDateKey(new Date());
+
+  const title = calendarDate.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  document.getElementById('cal-month-title').textContent = title.charAt(0).toUpperCase() + title.slice(1);
+
+  const firstDow = (new Date(year, month, 1).getDay() + 6) % 7; // Mon=0
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const prevLastDay = new Date(year, month, 0).getDate();
+
+  let html = '';
+
+  // Días mes anterior
+  for (let i = firstDow - 1; i >= 0; i--) {
+    html += `<div class="cal-day other-month"><div class="cal-num">${prevLastDay - i}</div></div>`;
+  }
+
+  // Días del mes
+  for (let d = 1; d <= lastDay; d++) {
+    const dateKey = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = dateKey === todayKey;
+    const isSelected = dateKey === calendarSelectedDate;
+    const log = workoutLogs[dateKey];
+    const dot = log ? `<div class="cal-dot ${log.muscle === 'Descanso' ? 'cal-dot-rest' : 'cal-dot-workout'}"></div>` : '';
+    const cls = ['cal-day', isToday ? 'today' : '', isSelected ? 'selected' : ''].filter(Boolean).join(' ');
+    html += `<div class="${cls}" onclick="selectCalendarDay('${dateKey}')"><div class="cal-num">${d}</div>${dot}</div>`;
+  }
+
+  // Días mes siguiente
+  const total = Math.ceil((firstDow + lastDay) / 7) * 7;
+  for (let d = 1; d <= total - firstDow - lastDay; d++) {
+    html += `<div class="cal-day other-month"><div class="cal-num">${d}</div></div>`;
+  }
+
+  document.getElementById('cal-grid').innerHTML = html;
+  renderCalendarDetail();
+}
+
+function selectCalendarDay(dateKey) {
+  calendarSelectedDate = dateKey;
+  renderCalendar();
+}
+
+function renderCalendarDetail() {
+  const detail = document.getElementById('cal-detail');
+  if (!calendarSelectedDate) {
+    detail.innerHTML = `<div class="cal-detail-empty">Toca un día para ver detalles</div>`;
+    return;
+  }
+  const log = workoutLogs[calendarSelectedDate];
+  const d = new Date(calendarSelectedDate + 'T12:00:00');
+  const dateStr = d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateTitle = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+
+  if (!log) {
+    detail.innerHTML = `<div class="cal-detail-title">${dateTitle}</div><div class="cal-detail-empty">Sin entreno registrado</div>`;
+    return;
+  }
+
+  const bc = badgeClass(log.muscle);
+  let html = `<div class="cal-detail-title">${dateTitle}<span class="badge ${bc}">${log.muscle}</span>${log.intensity ? `<span class="badge badge-descanso"><i class="ti ti-flame" style="font-size:11px;vertical-align:-1px;"></i> ${log.intensity}/5</span>` : ''}</div>`;
+
+  if (log.muscle === 'Descanso') {
+    html += `<div style="text-align:center;color:var(--text-2);font-size:14px;padding:10px 0;">Día de descanso</div>`;
+  } else if (log.exercises && log.exercises.length) {
+    log.exercises.forEach(ex => {
+      const seriesTags = (ex.series || []).filter(s => s.kg > 0 || s.reps > 0)
+        .map(s => `<span class="cal-ser-tag">${s.kg}kg × ${s.reps}</span>`).join('');
+      html += `<div class="cal-ex-item"><div class="cal-ex-name">${ex.nombre}</div><div class="cal-ex-series">${seriesTags || '<span style="font-size:12px;color:var(--text-3);">Sin datos de peso</span>'}</div></div>`;
+    });
+    if (log.notes) {
+      html += `<div style="font-size:13px;color:var(--text-2);margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><i class="ti ti-note" style="font-size:13px;vertical-align:-1px;margin-right:4px;"></i>${log.notes}</div>`;
+    }
+  }
+  detail.innerHTML = html;
+}
+
 // ═══ ONBOARDING ══════════════════════════════════════════════
 function pick(card, type) {
   document.querySelectorAll('.opt-card').forEach(c => c.classList.remove('selected'));
@@ -81,6 +189,7 @@ function continueOnboard() {
     go('s-import');
   } else {
     coachPlan = JSON.parse(JSON.stringify(defaultPlan));
+    savePlanToStorage();
     renderAgenda();
     renderMyPlan();
     go('s-agenda');
@@ -182,6 +291,7 @@ function renderAIResult() {
 }
 
 function savePlan() {
+  savePlanToStorage();
   renderAgenda();
   renderMyPlan();
   go('s-agenda');
@@ -260,14 +370,15 @@ function renderMyPlan() {
 // ═══ SELECTOR DÍA ════════════════════════════════════════════
 function openDay(day, planDia) {
   currentDay = day;
-  selectedMuscle = planDia;
+  const saved = daySettings[day];
+  selectedMuscle = saved?.muscle || planDia;
   document.getElementById('sel-sub').textContent = day;
 
-  const bc = badgeClass(planDia);
-  const bt = badgeText(planDia);
+  const bc = badgeClass(selectedMuscle);
+  const bt = badgeText(selectedMuscle);
   document.getElementById('default-muscle').innerHTML = `
     <div style="background:var(--bg);border-radius:10px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;">
-      <span style="font-size:15px;font-weight:600;color:var(--text);">${planDia}</span>
+      <span style="font-size:15px;font-weight:600;color:var(--text);">${selectedMuscle}</span>
       <span class="badge ${bc}">${bt}</span>
     </div>`;
 
@@ -277,12 +388,13 @@ function openDay(day, planDia) {
   document.getElementById('muscle-grid').innerHTML = allOptions.map(m => {
     const isRest = m === 'Descanso';
     const count = isRest ? '— recuperación' : `${(coachPlan[m] || []).length} ejercicios`;
-    return `<button class="muscle-btn${m === planDia ? ' selected' : ''}${isRest ? ' rest' : ''}" onclick="selectMuscle('${m.replace(/'/g, "\\'")}', this)">
+    return `<button class="muscle-btn${m === selectedMuscle ? ' selected' : ''}${isRest ? ' rest' : ''}" onclick="selectMuscle('${m.replace(/'/g, "\\'")}', this)">
       <div class="muscle-label">${isRest ? '<i class="ti ti-bed" style="font-size:15px;vertical-align:-2px;margin-right:5px;"></i>' : ''}${m}</div>
       <div class="muscle-count">${count}</div>
     </button>`;
   }).join('');
 
+  renderExerciseChecklist(selectedMuscle);
   go('s-selector');
 }
 
@@ -290,16 +402,60 @@ function selectMuscle(m, btn) {
   selectedMuscle = m;
   document.querySelectorAll('.muscle-btn').forEach(b => b.classList.remove('selected'));
   btn.classList.add('selected');
+  renderExerciseChecklist(m);
+}
+
+function renderExerciseChecklist(muscle) {
+  const section = document.getElementById('ex-checklist-section');
+  const container = document.getElementById('exercise-checklist');
+  if (!muscle || muscle === 'Descanso' || !(coachPlan[muscle] || []).length) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+  const exs = coachPlan[muscle];
+  const savedIdxs = daySettings[currentDay]?.activeExercises;
+  container.innerHTML = exs.map((ex, i) => {
+    const checked = savedIdxs ? savedIdxs.includes(i) : true;
+    return `<label class="ex-check-row">
+      <input type="checkbox" value="${i}" ${checked ? 'checked' : ''}>
+      <div>
+        <div style="font-size:14px;font-weight:600;color:var(--text);">${ex.nombre}</div>
+        <div style="font-size:12px;color:var(--text-2);margin-top:2px;">${ex.series} series × ${ex.reps} reps</div>
+      </div>
+    </label>`;
+  }).join('');
 }
 
 // ═══ WORKOUT ═════════════════════════════════════════════════
 function startWorkout() {
   if (selectedMuscle === 'Descanso') { go('s-rest'); return; }
-  const exs = coachPlan[selectedMuscle] || [];
+
+  // Guardar preferencia del día
+  const checkboxes = document.querySelectorAll('#exercise-checklist input[type="checkbox"]');
+  const activeIdxs = [];
+  checkboxes.forEach(cb => { if (cb.checked) activeIdxs.push(parseInt(cb.value)); });
+  if (!daySettings[currentDay]) daySettings[currentDay] = {};
+  daySettings[currentDay].muscle = selectedMuscle;
+  daySettings[currentDay].activeExercises = activeIdxs;
+  saveDaySettings();
+
+  const allExs = coachPlan[selectedMuscle] || [];
+  const exs = activeIdxs.length ? activeIdxs.map(i => allExs[i]).filter(Boolean) : allExs;
   if (!exs.length) { go('s-agenda'); return; }
 
   document.getElementById('wk-sub').textContent = currentDay;
   document.getElementById('wk-title').textContent = selectedMuscle;
+
+  const makeSerieRow = (i, reps) => `
+    <div class="series-row">
+      <span class="ser-label">Serie ${i+1}</span>
+      <input class="ser-input" type="number" value="0" placeholder="kg">
+      <span class="ser-x">kg ×</span>
+      <input class="ser-input" type="number" value="${reps}" placeholder="reps">
+      <span class="ser-x">reps</span>
+      <button class="ser-remove" onclick="removeSerie(this)" title="Quitar serie"><i class="ti ti-minus"></i></button>
+    </div>`;
 
   let html = '';
   exs.forEach(ex => {
@@ -311,9 +467,10 @@ function startWorkout() {
           <div class="ex-name">${ex.nombre}</div>
           ${ex.nota ? `<div class="ex-note"><i class="ti ti-settings-2" style="font-size:12px;"></i>${ex.nota}</div>` : ''}
         </div>
-        <button class="info-btn" onclick="toggleInfo('${pid}')">
-          <i class="ti ti-info-circle"></i> Info
-        </button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="info-btn" onclick="toggleInfo('${pid}')"><i class="ti ti-info-circle"></i> Info</button>
+          <button class="ex-delete" onclick="removeExercise(this)"><i class="ti ti-trash"></i></button>
+        </div>
       </div>
       <div class="info-panel" id="${pid}">
         <div class="info-desc">Realiza el movimiento de forma controlada. Mantén la postura correcta durante toda la serie. Descansa 60–90 segundos entre series.</div>
@@ -321,17 +478,8 @@ function startWorkout() {
           <i class="ti ti-brand-youtube" style="color:#ff0000;font-size:16px;"></i> Ver vídeo técnico
         </a>
       </div>
-      ${Array.from({ length: ex.series }, (_, i) => `
-        <div class="series-row">
-          <span class="ser-label">Serie ${i + 1}</span>
-          <input class="ser-input" type="number" value="0" placeholder="kg">
-          <span class="ser-x">kg ×</span>
-          <input class="ser-input" type="number" value="${ex.reps}" placeholder="reps">
-          <span class="ser-x">reps</span>
-        </div>`).join('')}
-      <button class="add-ser" onclick="addSerie(this)">
-        <i class="ti ti-plus"></i> Añadir serie
-      </button>
+      ${Array.from({ length: ex.series }, (_, i) => makeSerieRow(i, ex.reps)).join('')}
+      <button class="add-ser" onclick="addSerie(this)"><i class="ti ti-plus"></i> Añadir serie</button>
       <div class="note-row">
         <i class="ti ti-note" style="font-size:16px;color:var(--text-3);"></i>
         <input class="note-input" type="text" placeholder="Ajuste de máquina, pin, altura..." value="${ex.nota || ''}">
@@ -343,6 +491,16 @@ function startWorkout() {
   go('s-workout');
 }
 
+function removeExercise(btn) {
+  btn.closest('.ex-card').remove();
+}
+
+function removeSerie(btn) {
+  const card = btn.closest('.ex-card');
+  btn.closest('.series-row').remove();
+  card.querySelectorAll('.series-row .ser-label').forEach((lbl, i) => { lbl.textContent = `Serie ${i+1}`; });
+}
+
 function toggleInfo(id) { document.getElementById(id).classList.toggle('open'); }
 
 function addSerie(btn) {
@@ -351,12 +509,26 @@ function addSerie(btn) {
   const n = rows.length + 1;
   const row = document.createElement('div');
   row.className = 'series-row';
-  row.innerHTML = `<span class="ser-label">Serie ${n}</span><input class="ser-input" type="number" value="0" placeholder="kg"><span class="ser-x">kg ×</span><input class="ser-input" type="number" value="10" placeholder="reps"><span class="ser-x">reps</span>`;
+  row.innerHTML = `<span class="ser-label">Serie ${n}</span><input class="ser-input" type="number" value="0" placeholder="kg"><span class="ser-x">kg ×</span><input class="ser-input" type="number" value="10" placeholder="reps"><span class="ser-x">reps</span><button class="ser-remove" onclick="removeSerie(this)" title="Quitar serie"><i class="ti ti-minus"></i></button>`;
   card.insertBefore(row, btn);
 }
 
 // ═══ DIARIO ══════════════════════════════════════════════════
 function openDiary() {
+  // Capturar datos del entreno para guardar
+  const cards = document.querySelectorAll('#wk-content .ex-card');
+  const exercises = [];
+  cards.forEach(card => {
+    const nombre = card.querySelector('.ex-name')?.textContent || '';
+    const seriesData = [];
+    card.querySelectorAll('.series-row').forEach(row => {
+      const inputs = row.querySelectorAll('.ser-input');
+      seriesData.push({ kg: parseFloat(inputs[0]?.value) || 0, reps: parseInt(inputs[1]?.value) || 0 });
+    });
+    exercises.push({ nombre, series: seriesData, nota: card.querySelector('.note-input')?.value || '' });
+  });
+  currentWorkoutData = { muscle: selectedMuscle, exercises };
+
   const notes = document.querySelectorAll('#wk-content .note-input');
   const names = document.querySelectorAll('#wk-content .ex-name');
   let html = '';
@@ -379,6 +551,20 @@ function openDiary() {
 function setInt(btn) {
   document.querySelectorAll('.int-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
+}
+
+function finalizarSesion() {
+  if (currentWorkoutData) {
+    const dateKey = toDateKey(new Date());
+    workoutLogs[dateKey] = {
+      ...currentWorkoutData,
+      intensity: document.querySelector('.int-btn.active')?.textContent || '',
+      notes: document.querySelector('.diary-textarea')?.value || '',
+      date: dateKey
+    };
+    saveLogs();
+  }
+  go('s-done');
 }
 
 // ═══ MODAL EDITAR ════════════════════════════════════════════
@@ -453,3 +639,4 @@ setTodayDate();
 renderChart();
 renderMyPlan();
 renderAgenda();
+if (Object.keys(coachPlan).length > 0) go('s-agenda');

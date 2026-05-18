@@ -195,6 +195,47 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
 .success-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:32px;text-align:center;}
 .tag{display:inline-block;font-size:12px;padding:4px 12px;border-radius:20px;background:var(--green-light);color:var(--green-dark);margin:3px;font-weight:500;}
 
+/* Calendar */
+.cal-header-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.cal-month-title{font-size:17px;font-weight:700;color:var(--text);text-transform:capitalize;}
+.cal-nav-btn{background:none;border:none;padding:6px 10px;cursor:pointer;color:var(--text-2);border-radius:8px;font-size:18px;display:flex;align-items:center;}
+.cal-nav-btn:active{background:var(--bg);}
+.cal-dow-row{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:4px;}
+.cal-dow{font-size:11px;font-weight:600;color:var(--text-3);text-align:center;padding-bottom:8px;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}
+.cal-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;cursor:pointer;border-radius:8px;min-height:44px;justify-content:center;}
+.cal-day:active{background:var(--bg);}
+.cal-day.other-month .cal-num{color:var(--text-3);}
+.cal-num{font-size:14px;font-weight:500;color:var(--text);width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:50%;}
+.cal-day.today .cal-num{background:var(--green);color:white;}
+.cal-day.selected .cal-num{background:var(--green-light);color:var(--green-dark);font-weight:700;}
+.cal-day.today.selected .cal-num{background:var(--green);color:white;}
+.cal-dot{width:5px;height:5px;border-radius:50%;}
+.cal-dot-workout{background:var(--green);}
+.cal-dot-rest{background:var(--text-3);}
+.cal-detail{background:var(--bg);border-radius:var(--radius);padding:16px;margin-top:16px;}
+.cal-detail-empty{text-align:center;color:var(--text-2);font-size:14px;padding:20px 0;}
+.cal-detail-title{font-size:15px;font-weight:700;color:var(--text);margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.cal-ex-item{padding:8px 0;border-bottom:1px solid var(--border);}
+.cal-ex-item:last-child{border-bottom:none;}
+.cal-ex-name{font-size:14px;font-weight:600;color:var(--text);}
+.cal-ex-series{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;}
+.cal-ser-tag{font-size:12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:2px 8px;color:var(--text-2);}
+
+/* Exercise checklist */
+.ex-check-row{display:flex;align-items:center;gap:12px;padding:11px 12px;background:var(--bg);border-radius:10px;margin-bottom:8px;cursor:pointer;}
+.ex-check-row input[type="checkbox"]{width:18px;height:18px;accent-color:var(--green);cursor:pointer;flex-shrink:0;}
+
+/* Series remove + exercise delete */
+.ser-remove{background:none;border:none;color:var(--text-3);cursor:pointer;padding:4px;font-size:18px;display:flex;align-items:center;margin-left:2px;flex-shrink:0;}
+.ser-remove:active{color:var(--red);}
+.ex-delete{background:none;border:1px solid #fecaca;border-radius:8px;padding:5px 8px;cursor:pointer;color:var(--red);font-size:12px;display:flex;align-items:center;gap:3px;font-family:'DM Sans',sans-serif;font-weight:500;}
+.ex-delete:active{background:#fef2f2;}
+
+/* Nav 5 items */
+.nav-item span{font-size:9px;}
+.nav-item .ti{font-size:20px;}
+
 /* Logo SVG */
 .logo-wrap{display:flex;align-items:center;gap:10px;}
 .logo-text{font-size:20px;font-weight:700;color:var(--green);letter-spacing:-0.5px;}
@@ -282,6 +323,7 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
   </div>
   <div class="nav">
     <button class="nav-item active" onclick="nav('s-agenda',this)"><i class="ti ti-calendar"></i><span>Agenda</span></button>
+    <button class="nav-item" onclick="nav('s-calendar',this);renderCalendar()"><i class="ti ti-calendar-month"></i><span>Historial</span></button>
     <button class="nav-item" onclick="nav('s-progress',this)"><i class="ti ti-chart-bar"></i><span>Progreso</span></button>
     <button class="nav-item" onclick="nav('s-myplan',this)"><i class="ti ti-file-text"></i><span>Mi plan</span></button>
     <button class="nav-item" onclick="nav('s-profile',this)"><i class="ti ti-user"></i><span>Perfil</span></button>
@@ -297,6 +339,7 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
   <div class="content" id="myplan-content"></div>
   <div class="nav">
     <button class="nav-item" onclick="nav('s-agenda',this)"><i class="ti ti-calendar"></i><span>Agenda</span></button>
+    <button class="nav-item" onclick="nav('s-calendar',this);renderCalendar()"><i class="ti ti-calendar-month"></i><span>Historial</span></button>
     <button class="nav-item" onclick="nav('s-progress',this)"><i class="ti ti-chart-bar"></i><span>Progreso</span></button>
     <button class="nav-item active" onclick="nav('s-myplan',this)"><i class="ti ti-file-text"></i><span>Mi plan</span></button>
     <button class="nav-item" onclick="nav('s-profile',this)"><i class="ti ti-user"></i><span>Perfil</span></button>
@@ -311,6 +354,11 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
     <div id="default-muscle" style="margin-bottom:20px;"></div>
     <div class="label">Cambiar</div>
     <div class="muscle-grid" id="muscle-grid"></div>
+    <div id="ex-checklist-section" style="display:none;">
+      <div class="label">Ejercicios del día</div>
+      <p style="font-size:13px;color:var(--text-2);margin-bottom:12px;margin-top:-4px;">Desmarca los que no vayas a hacer hoy. Se guarda como preferencia.</p>
+      <div id="exercise-checklist"></div>
+    </div>
     <button class="btn-primary" onclick="startWorkout()">Empezar entreno</button>
   </div>
 </div>
@@ -358,7 +406,7 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
       <div style="font-size:15px;font-weight:600;color:var(--text);margin-bottom:12px;"><i class="ti ti-settings" style="color:var(--text-2);vertical-align:-2px;margin-right:6px;"></i>Ajustes guardados</div>
       <div id="machine-notes"></div>
     </div>
-    <button class="btn-primary mt16" onclick="go('s-done')">Finalizar y guardar sesión</button>
+    <button class="btn-primary mt16" onclick="finalizarSesion()">Finalizar y guardar sesión</button>
   </div>
 </div>
 
@@ -399,6 +447,7 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
   </div>
   <div class="nav">
     <button class="nav-item" onclick="nav('s-agenda',this)"><i class="ti ti-calendar"></i><span>Agenda</span></button>
+    <button class="nav-item" onclick="nav('s-calendar',this);renderCalendar()"><i class="ti ti-calendar-month"></i><span>Historial</span></button>
     <button class="nav-item active" onclick="nav('s-progress',this)"><i class="ti ti-chart-bar"></i><span>Progreso</span></button>
     <button class="nav-item" onclick="nav('s-myplan',this)"><i class="ti ti-file-text"></i><span>Mi plan</span></button>
     <button class="nav-item" onclick="nav('s-profile',this)"><i class="ti ti-user"></i><span>Perfil</span></button>
@@ -422,9 +471,35 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
   </div>
   <div class="nav">
     <button class="nav-item" onclick="nav('s-agenda',this)"><i class="ti ti-calendar"></i><span>Agenda</span></button>
+    <button class="nav-item" onclick="nav('s-calendar',this);renderCalendar()"><i class="ti ti-calendar-month"></i><span>Historial</span></button>
     <button class="nav-item" onclick="nav('s-progress',this)"><i class="ti ti-chart-bar"></i><span>Progreso</span></button>
     <button class="nav-item" onclick="nav('s-myplan',this)"><i class="ti ti-file-text"></i><span>Mi plan</span></button>
     <button class="nav-item active" onclick="nav('s-profile',this)"><i class="ti ti-user"></i><span>Perfil</span></button>
+  </div>
+</div>
+
+<!-- ═══ CALENDARIO ═══ -->
+<div id="s-calendar" class="screen">
+  <div class="header"><h1>Historial</h1></div>
+  <div class="content">
+    <div class="cal-header-row">
+      <button class="cal-nav-btn" onclick="prevMonth()"><i class="ti ti-chevron-left"></i></button>
+      <div class="cal-month-title" id="cal-month-title"></div>
+      <button class="cal-nav-btn" onclick="nextMonth()"><i class="ti ti-chevron-right"></i></button>
+    </div>
+    <div class="cal-dow-row">
+      <div class="cal-dow">L</div><div class="cal-dow">M</div><div class="cal-dow">X</div>
+      <div class="cal-dow">J</div><div class="cal-dow">V</div><div class="cal-dow">S</div><div class="cal-dow">D</div>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="cal-detail" id="cal-detail"><div class="cal-detail-empty">Toca un día para ver detalles</div></div>
+  </div>
+  <div class="nav">
+    <button class="nav-item" onclick="nav('s-agenda',this)"><i class="ti ti-calendar"></i><span>Agenda</span></button>
+    <button class="nav-item active" onclick="nav('s-calendar',this)"><i class="ti ti-calendar-month"></i><span>Historial</span></button>
+    <button class="nav-item" onclick="nav('s-progress',this)"><i class="ti ti-chart-bar"></i><span>Progreso</span></button>
+    <button class="nav-item" onclick="nav('s-myplan',this)"><i class="ti ti-file-text"></i><span>Mi plan</span></button>
+    <button class="nav-item" onclick="nav('s-profile',this)"><i class="ti ti-user"></i><span>Perfil</span></button>
   </div>
 </div>
 
